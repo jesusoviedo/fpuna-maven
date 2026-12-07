@@ -209,9 +209,10 @@ Probado:
 - El cargador de MySQL (`mysql/load_csv.py`) y el usuario `airbyte_readonly`.
 - `dbt docs serve`: levanta y la página principal responde.
 - El dashboard de Metabase (ID 2): sus 21 tarjetas corren contra MotherDuck sin error y tres cifras coinciden con la consulta directa (32.313 órdenes, USD 1.938.509,75 de ingresos brutos, 472.871 sesiones).
+- Los filtros `fecha` y `canal`: las tarjetas cambian al filtrar y las cifras coinciden con consultas directas a MotherDuck (por ejemplo, `canal=gsearch` en 2014: 10.788 órdenes y USD 690.355,05). La tarjeta de ventas diarias devuelve 0 filas si eliges un año anterior, porque solo muestra los últimos 30 días del dataset.
 - La skill: Claude Code la detecta con el enlace simbólico y no sin él.
 
 No probado:
-- Los filtros `fecha` y `canal` del dashboard tras el último reinicio.
+- Los filtros `fecha` y `canal` con clics en la interfaz de Metabase (se probaron con las consultas de cada tarjeta). Tampoco se probó `canal` en las tarjetas 47, 49, 50 y 51, ni `fecha` en la 49, 50 y 51.
 - Un sync que traiga filas nuevas de verdad (hasta ahora el incremental solo se vio con 0 filas).
 - Un clon limpio de la rama siguiendo el README desde cero.
