@@ -4,8 +4,70 @@ Pipeline de datos para el ecommerce Maven Fuzzy Factory.
 
 ## Arquitectura
 
+```mermaid
+flowchart LR
+    subgraph origen["1 · Origen"]
+        mysql[("MySQL<br/>tienda online")]
+    end
+
+    subgraph carga["2 · Extracción y carga"]
+        airbyte["Airbyte<br/>sync de la conexión"]
+    end
+
+    subgraph dwh["3 · MotherDuck · db_fuzzy_factory"]
+        raw[("main<br/>datos crudos")]
+        stg[("main_staging<br/>vistas stg_*")]
+        marts[("main_marts<br/>tablas fct_* y obt_*")]
+        raw -->|dbt| stg -->|dbt| marts
+    end
+
+    subgraph bi["4 · Consumo"]
+        metabase["Metabase<br/>dashboards"]
+    end
+
+    prefect{{"Prefect<br/>todos los días a las 6:00"}}
+
+    mysql --> airbyte --> raw
+    marts --> metabase
+    prefect -. "paso 1: sync" .-> airbyte
+    prefect -. "paso 2: dbt build" .-> dwh
+
+    classDef fuente fill:#e8eefc,stroke:#4a6fd3,color:#16254d
+    classDef carga fill:#fff1dc,stroke:#d9892b,color:#4a2c06
+    classDef datos fill:#e3f5ea,stroke:#2f9e62,color:#0d3a22
+    classDef bi fill:#f3e8fb,stroke:#8a4fc7,color:#2e1348
+    classDef orq fill:#fde7e7,stroke:#d04a4a,color:#4d1313
+    class mysql fuente
+    class airbyte carga
+    class raw,stg,marts datos
+    class metabase bi
+    class prefect orq
 ```
-MySQL (Source) → Airbyte → MotherDuck (DWH) → dbt (Transform) → Metabase (BI)
+
+| Etapa | Herramienta | Qué hace | Dónde está |
+|-------|-------------|----------|------------|
+| Origen | MySQL | Sesiones web, pageviews, productos, órdenes, ítems y reembolsos | Servidor de la tienda |
+| Carga | Airbyte | Copia las tablas tal cual a MotherDuck (esquema `main`) | `AIRBYTE_*` en `.env` |
+| Transformación | dbt 2 | Limpia (`main_staging`) y modela (`main_marts`) | [`dbt/`](dbt/) |
+| Almacén | MotherDuck | DuckDB en la nube; base `db_fuzzy_factory` | `MOTHERDUCK_TOKEN` en `.env` |
+| Orquestación | Prefect | Corre Airbyte y después dbt, cada día a las 6:00 | [`prefect/ecommerce_pipeline.py`](prefect/ecommerce_pipeline.py) |
+| Consumo | Metabase | Dashboards sobre `main_marts` | http://localhost:3000 |
+
+### Estructura del repositorio
+
+```
+.
+├── dbt/                      # proyecto dbt 2
+│   ├── models/staging/       #   limpieza de los datos crudos (vistas)
+│   ├── models/marts/         #   tablas para el negocio
+│   ├── tests/                #   tests singulares
+│   └── profiles.yml          #   conexión a MotherDuck
+├── prefect/
+│   └── ecommerce_pipeline.py # flujo: Airbyte → dbt build
+├── .agents/skills/           # skill metabase-cli (la leen Codex, Copilot, etc.)
+├── .claude/skills/           # enlace a la skill para Claude Code
+├── pyproject.toml, uv.lock   # dependencias de Python (uv)
+└── .env.example              # variables de entorno (copiar a .env)
 ```
 
 ## Qué cambió respecto al repo original
