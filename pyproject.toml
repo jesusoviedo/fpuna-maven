@@ -1,0 +1,10 @@
+[project]
+name = "fpuna-maven"
+version = "0.1.0"
+description = "Pipeline ELT de Maven Fuzzy Factory: MySQL -> Airbyte -> MotherDuck -> dbt -> Metabase, orquestado con Prefect"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "prefect>=3",
+    "python-dotenv>=1.0",
+]
