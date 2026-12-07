@@ -202,10 +202,14 @@ La skill es solo un punto de entrada: las instrucciones completas las trae la pr
 
 Probado:
 - `dbt debug`, `dbt build` y `dbt parse` con dbt 2.0.13, en local y contra MotherDuck.
-- El flujo de Prefect con dbt (éxito y fallo), y la autenticación de Airbyte con consultas de lectura (estado de jobs).
+- El pipeline completo desde Prefect, de punta a punta: sync de Airbyte contra el MySQL local (job terminado en `succeeded`), `dbt build` con sus tests y `dbt docs generate`; el flujo terminó en `Completed`. Ese sync trajo 0 filas nuevas porque el MySQL no tenía cambios desde el anterior.
+- El flujo de Prefect con dbt en fallo (un modelo roto hace fallar la corrida).
+- La autenticación de Airbyte con Client-Id y Client-Secret.
+- Dos corridas simultáneas: con `global_limit=1` ya no chocan en MotherDuck (`dbt1308`).
+- El cargador de MySQL (`mysql/load_csv.py`) y el usuario `airbyte_readonly`.
+- `dbt docs serve`: levanta y la página principal responde.
 - La skill: Claude Code la detecta con el enlace simbólico y no sin él.
 
 No probado:
-- Un sync completo de Airbyte lanzado desde Prefect.
-- El pipeline completo de punta a punta.
-- `dbt docs serve`.
+- Un sync que traiga filas nuevas de verdad (hasta ahora el incremental solo se vio con 0 filas).
+- Un clon limpio de la rama siguiendo el README desde cero.
