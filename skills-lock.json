@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "metabase-cli": {
+      "commit": "8a32a12164573d44d67eac4d999b9b5592303c3e",
+      "computedHash": "a208de19c9daa6811b1edbb7a8de839d8c500bd32290526a0ece490d0652ffe8",
+      "skillPath": "skills/metabase-cli/SKILL.md",
+      "source": "metabase/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
