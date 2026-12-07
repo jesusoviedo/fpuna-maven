@@ -46,29 +46,33 @@ flowchart LR
 
 | Etapa | Herramienta | Qué hace | Dónde está |
 |-------|-------------|----------|------------|
-| Origen | MySQL | Sesiones web, pageviews, productos, órdenes, ítems y reembolsos | Servidor de la tienda |
-| Carga | Airbyte | Copia las tablas tal cual a MotherDuck (esquema `main`) | `AIRBYTE_*` en `.env` |
-| Transformación | dbt 2 | Limpia (`main_staging`) y modela (`main_marts`) | [`dbt/`](dbt/) |
+| Origen | MySQL | Sesiones web, pageviews, productos, órdenes, ítems y reembolsos | [`mysql/`](mysql/README.md) |
+| Carga | Airbyte | Copia las tablas tal cual a MotherDuck (esquema `main`) | [`mysql/`](mysql/README.md#5-conectar-airbyte) y `AIRBYTE_*` en `.env` |
+| Transformación | dbt 2 | Limpia (`main_staging`) y modela (`main_marts`) | [`dbt/`](dbt/README.md) |
 | Almacén | MotherDuck | DuckDB en la nube; base `db_fuzzy_factory` | `MOTHERDUCK_TOKEN` en `.env` |
-| Orquestación | Prefect | Corre Airbyte y después dbt, cada día a las 6:00 | [`prefect/ecommerce_pipeline.py`](prefect/ecommerce_pipeline.py) |
+| Orquestación | Prefect | Corre Airbyte y después dbt, cada día a las 6:00 | [`prefect/`](prefect/README.md) |
 | Consumo | Metabase | Dashboards sobre `main_marts` | http://localhost:3000 |
 
 ### Estructura del repositorio
 
 ```
 .
-├── dbt/                      # proyecto dbt 2
-│   ├── models/staging/       #   limpieza de los datos crudos (vistas)
-│   ├── models/marts/         #   tablas para el negocio
-│   ├── tests/                #   tests singulares
-│   └── profiles.yml          #   conexión a MotherDuck
-├── prefect/
-│   └── ecommerce_pipeline.py # flujo: Airbyte → dbt build
+├── dbt/                      # proyecto dbt 2          → dbt/README.md
+├── prefect/                  # flujo Airbyte → dbt     → prefect/README.md
+├── mysql/                    # MySQL de origen y carga → mysql/README.md
 ├── .agents/skills/           # skill metabase-cli (la leen Codex, Copilot, etc.)
 ├── .claude/skills/           # enlace a la skill para Claude Code
 ├── pyproject.toml, uv.lock   # dependencias de Python (uv)
 └── .env.example              # variables de entorno (copiar a .env)
 ```
+
+Cada carpeta principal tiene su propio README con el detalle:
+
+| Carpeta | Qué encuentras |
+|---------|----------------|
+| [`dbt/`](dbt/README.md) | Instalación de dbt 2, conexión, comandos, migración, modelos y métricas |
+| [`prefect/`](prefect/README.md) | Variables de Airbyte, cómo ejecutar el flujo y cómo funciona |
+| [`mysql/`](mysql/README.md) | MySQL con Docker, datos de Kaggle, carga y conexión de Airbyte |
 
 ## Qué cambió respecto al repo original
 
@@ -80,85 +84,43 @@ Este repo es un fork de [rparrapy/fpuna-maven](https://github.com/rparrapy/fpuna
 4. **Prefect.** El flujo llama al binario `dbt` y usa `dbt build`. La autenticación con Airbyte usa Client-Id y Client-Secret (Airbyte instalado con `abctl`); si no están definidos, usa usuario y contraseña como antes.
 5. **Skill `metabase-cli`.** Para manejar Metabase desde la terminal con un asistente de código.
 
-Las secciones siguientes explican cómo usar cada parte. Metabase, Node.js y las skills son agregados de este fork y no forman parte de la migración a dbt 2.
-
-## Migración a dbt 2
-
-dbt 2 es un binario único (motor en Rust), no un paquete de Python. Por eso el entorno de uv no incluye ningún paquete de dbt: así hay un solo comando `dbt` y no puede taparlo una versión 1.x del entorno virtual.
-
-Cambios que exigió este proyecto:
-
-| Error | Causa | Arreglo |
-|-------|-------|---------|
-| `dbt1159` | Parámetros de un test fuera de `arguments:` | Mover `values` bajo `arguments:` en `_stg__models.yml` |
-| `dbt1308` | La base `airbyte_curso` no existe | Usar `db_fuzzy_factory` en `profiles.yml` y `_sources.yml` |
-
-Para revisar un proyecto propio antes de migrarlo: `dbt parse --show-all-deprecations`. Para corregir lo automático: `uvx dbt-autofix deprecations --dry-run` (si falla con Python 3.14, usa `uvx --python 3.12 dbt-autofix ...`).
-
-En el flujo de Prefect se usa `dbt build` en vez de `dbt run` más `dbt test`: construye y testea en orden, y si un test falla no se construye lo que depende de ese modelo.
+El detalle de la migración está en [`dbt/README.md`](dbt/README.md#migración-a-dbt-2). Metabase, Node.js y las skills son agregados de este fork y no forman parte de la migración.
 
 ## Setup
 
-El proyecto usa [uv](https://docs.astral.sh/uv/) para Python (Prefect y sus dependencias) y **dbt 2**, que es un binario aparte y no se instala con uv.
+Orden recomendado (los pasos con carpeta propia remiten a su README):
 
-### 1. Instalar uv y dbt 2
+1. **uv y dbt 2.**
 
-```bash
-# uv
-curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
 
-# dbt 2 (Linux, macOS o WSL; otras opciones en https://docs.getdbt.com/docs/local/install-dbt)
-curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
-dbt --version
-```
+   dbt 2 es un binario aparte: ver [`dbt/README.md`](dbt/README.md#instalación).
 
-### 2. Instalar las dependencias de Python
+2. **Dependencias de Python.** Desde la raíz del repo:
 
-Desde la raíz del repo:
+   ```bash
+   uv sync
+   ```
 
-```bash
-uv sync
-```
+   uv lee `pyproject.toml` y `uv.lock`, usa la versión de `.python-version` y crea `.venv/`. No hace falta activarlo: se usa `uv run`. Para agregar una dependencia: `uv add paquete`.
 
-uv lee `pyproject.toml` y `uv.lock`, usa la versión de Python de `.python-version` y crea el entorno en `.venv/`. No hace falta activarlo: los comandos se ejecutan con `uv run`.
+3. **Variables de entorno.**
 
-Para agregar una dependencia: `uv add nombre-del-paquete`.
+   ```bash
+   cp .env.example .env
+   # Editar .env con tus credenciales
+   ```
 
-### 3. Configurar variables de entorno
+   `.env.example` documenta cada variable (MotherDuck, Airbyte, MySQL, Kaggle). Está ignorado por git; no subas credenciales.
 
-```bash
-cp .env.example .env
-# Editar .env con tus credenciales
-```
+4. **MySQL de origen y datos:** [`mysql/README.md`](mysql/README.md).
+5. **dbt** (conexión, `dbt deps`, `dbt build`): [`dbt/README.md`](dbt/README.md).
+6. **Pipeline con Prefect** (incluye las credenciales de Airbyte): [`prefect/README.md`](prefect/README.md).
+7. **Node.js**, solo para la CLI de Metabase y las skills (abajo).
 
-Variables de Airbyte:
-
-- `AIRBYTE_CONNECTION_ID`: el UUID que aparece en la URL de la conexión en la interfaz de Airbyte (`.../connections/<id>/...`).
-- Airbyte instalado con `abctl`: `AIRBYTE_CLIENT_ID` y `AIRBYTE_CLIENT_SECRET`, con el Client-Id y el Client-Secret que muestra `abctl local credentials`.
-- Airbyte viejo con `docker compose`: deja vacíos los dos anteriores; el flujo usa `AIRBYTE_USERNAME` y `AIRBYTE_PASSWORD`.
-
-El flujo de Prefect carga `.env` solo. Para usar dbt a mano, la variable `MOTHERDUCK_TOKEN` tiene que estar en tu terminal:
-
-```bash
-set -a && source .env && set +a
-```
-
-### 4. Verificar la conexión de dbt
-
-La conexión está en `dbt/profiles.yml` y lee el token con `env_var('MOTHERDUCK_TOKEN')`. Ejecuta dbt desde la carpeta `dbt/` para que use ese archivo:
-
-```bash
-cd dbt
-dbt debug
-```
-
-### 5. Instalar paquetes dbt
-
-```bash
-dbt deps
-```
-
-### 6. Instalar Node.js (solo para la CLI de Metabase y las skills)
+### Instalar Node.js
 
 Hace falta para `mb` (la CLI de Metabase) y para `npx skills`. En [nodejs.org/es/download](https://nodejs.org/es/download) la versión recomendada es la LTS (al escribir esto, v26.14.0). Aquí se instala con [nvm](https://github.com/nvm-sh/nvm), que permite cambiar de versión sin permisos de administrador:
 
@@ -178,66 +140,6 @@ sudo apt update && sudo apt install -y libatomic1
 ```
 
 En WSL, el `npm` de Windows puede aparecer antes en el `PATH`. Si `which npm` muestra `/mnt/c/...`, instala Node con nvm como arriba para que `npm` y `node` sean los de Linux.
-
-### 7. Airbyte
-
-Las credenciales de un Airbyte instalado con `abctl` se ven con `abctl local credentials`. Para el flujo de Prefect sirven el **Client-Id** y el **Client-Secret** (variables `AIRBYTE_CLIENT_ID` y `AIRBYTE_CLIENT_SECRET` del paso 3). El flujo pide un token a Airbyte, que dura 15 minutos, y lo renueva solo si vence durante un sync largo.
-
-El usuario y la contraseña no sirven con este Airbyte: rechaza la autenticación básica (error 401).
-
-## Uso
-
-### Ejecutar dbt manualmente
-
-```bash
-cd dbt
-
-# Construir y testear todo, en orden
-dbt build
-
-# Solo staging, o solo marts
-dbt build --select staging
-dbt build --select marts
-
-# Solo los tests
-dbt test
-
-# Generar documentación
-dbt docs generate
-dbt docs serve
-```
-
-### Ejecutar el pipeline con Prefect
-
-**Terminal 1**, servidor de Prefect (interfaz en http://127.0.0.1:4200):
-
-```bash
-uv run prefect server start
-```
-
-**Terminal 2**, desde la raíz del repo:
-
-```bash
-uv run prefect config set PREFECT_API_URL=http://127.0.0.1:4200/api
-uv run python prefect/ecommerce_pipeline.py
-```
-
-El script registra el deployment `ecommerce-daily`, programado diariamente a las 6am, y queda esperando. Deja el proceso abierto.
-
-Para ejecutarlo ahora, sin esperar al horario, usa el botón **Run** en la interfaz o:
-
-```bash
-uv run prefect deployment run "Ecommerce ELT Pipeline/ecommerce-daily"
-```
-
-Para correr solo dbt, sin Airbyte:
-
-```bash
-cd prefect
-uv run python -c "from ecommerce_pipeline import dbt_only_pipeline; dbt_only_pipeline()"
-```
-
-El flujo llama al binario de dbt 2 con `dbt build`, que construye y testea en orden. Para usar otro target de `profiles.yml`, define `DBT_TARGET` en `.env`.
 
 ## Metabase
 
@@ -307,32 +209,3 @@ No probado:
 - Un sync completo de Airbyte lanzado desde Prefect.
 - El pipeline completo de punta a punta.
 - `dbt docs serve`.
-
-## Modelos dbt
-
-### Staging (views)
-
-| Modelo | Descripción |
-|--------|-------------|
-| `stg_sessions` | Sesiones web limpias (~450K registros) |
-| `stg_pageviews` | Pageviews (~1.1M registros) |
-| `stg_orders` | Órdenes con margen calculado (~32K registros) |
-| `stg_order_items` | Items con nombre de producto (~54K registros) |
-| `stg_refunds` | Reembolsos (~800 registros) |
-
-### Marts (tables)
-
-| Modelo | Descripción |
-|--------|-------------|
-| `fct_daily_sales` | Métricas diarias (sessions, orders, revenue, conversion) |
-| `fct_channel_performance` | Performance por canal/campaña |
-| `fct_product_performance` | Performance por producto |
-| `obt_orders_enriched` | One Big Table con todo el contexto de cada orden |
-
-## Métricas de Negocio
-
-- **Conversion Rate**: `orders / sessions * 100`
-- **Margin**: `price_usd - cogs_usd`
-- **AOV (Average Order Value)**: `revenue / orders`
-- **Revenue per Session**: `revenue / sessions`
-- **Refund Rate**: `refunds / units_sold * 100`
