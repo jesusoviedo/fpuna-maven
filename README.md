@@ -175,7 +175,7 @@ mb auth login --url http://localhost:3000
 mb auth status
 ```
 
-`mb auth login` abre el navegador para iniciar sesión. Si no se abre (por ejemplo en WSL), elige "With an API key" y usa una key creada en Metabase. Con `mb` se pueden crear y actualizar colecciones, tarjetas y dashboards desde la terminal (`mb --help`).
+`mb auth login` abre el navegador para iniciar sesión. Si no se abre (por ejemplo en WSL), o si el login termina pero `mb dashboard list` sigue diciendo "Not authenticated" (pasó tras reiniciar WSL), usa "With an API key": créala en **Admin → Configuración → Autenticación → API keys**, con el grupo Administradores. Un login hecho en otra terminal o entorno no se comparte: el perfil se guarda en `~/.config/metabase-cli/profiles.json`. Con `mb` se pueden crear y actualizar colecciones, tarjetas y dashboards desde la terminal (`mb --help`).
 
 ## Skills para asistentes de código
 
@@ -208,8 +208,10 @@ Probado:
 - Dos corridas simultáneas: con `global_limit=1` ya no chocan en MotherDuck (`dbt1308`).
 - El cargador de MySQL (`mysql/load_csv.py`) y el usuario `airbyte_readonly`.
 - `dbt docs serve`: levanta y la página principal responde.
+- El dashboard de Metabase (ID 2): sus 21 tarjetas corren contra MotherDuck sin error y tres cifras coinciden con la consulta directa (32.313 órdenes, USD 1.938.509,75 de ingresos brutos, 472.871 sesiones).
 - La skill: Claude Code la detecta con el enlace simbólico y no sin él.
 
 No probado:
+- Los filtros `fecha` y `canal` del dashboard tras el último reinicio.
 - Un sync que traiga filas nuevas de verdad (hasta ahora el incremental solo se vio con 0 filas).
 - Un clon limpio de la rama siguiendo el README desde cero.
