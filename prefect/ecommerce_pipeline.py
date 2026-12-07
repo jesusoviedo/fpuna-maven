@@ -115,12 +115,15 @@ def extract_and_load():
         while True:
             status_response = client.post(f"{base_url}/jobs/get", json={"id": job_id})
             status_response.raise_for_status()
-            status = status_response.json()["job"]["status"]
+            job_data = status_response.json()
+            status = job_data["job"]["status"]
             logger.info(f"Job {job_id} status: {status}")
 
             if status == "succeeded":
-                logger.info("Sync completado exitosamente")
-                return job_id
+                attempts = job_data.get("attempts") or [{}]
+                records_synced = attempts[-1].get("attempt", {}).get("recordsSynced", 0)
+                logger.info(f"Sync completado exitosamente: {records_synced} filas nuevas")
+                return {"job_id": job_id, "records_synced": records_synced}
             elif status in ("failed", "cancelled"):
                 raise RuntimeError(f"Airbyte job {job_id} terminó con status: {status}")
 
@@ -204,11 +207,14 @@ def ecommerce_pipeline(
     logger = get_run_logger()
     logger.info("Iniciando pipeline ELT de Maven Fuzzy Factory")
 
+    airbyte_job_id = None
     records_synced = 0
 
     # 1. Extract & Load
     if run_extract:
-        records_synced = extract_and_load()
+        sync = extract_and_load()
+        airbyte_job_id = sync["job_id"]
+        records_synced = sync["records_synced"]
 
     # 2. Transform (dbt build ya incluye los tests)
     if run_transform:
@@ -224,7 +230,11 @@ def ecommerce_pipeline(
 
     logger.info("Pipeline completado exitosamente!")
 
-    return {"records_synced": records_synced, "status": "success"}
+    return {
+        "airbyte_job_id": airbyte_job_id,
+        "records_synced": records_synced,
+        "status": "success",
+    }
 
 
 @flow(name="dbt Only Pipeline")
@@ -244,6 +254,9 @@ if __name__ == "__main__":
     ecommerce_pipeline.serve(
         name="ecommerce-daily",
         cron="0 6 * * *",  # Diario a las 6am
+        # Una sola corrida a la vez: dos `dbt build` simultáneos sobre MotherDuck
+        # chocan (Catalog write-write conflict). Las demás esperan su turno.
+        global_limit=1,
         parameters={
             "run_extract": True,
             "run_transform": True,
