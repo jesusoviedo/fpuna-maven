@@ -22,6 +22,8 @@ abctl local credentials        # Email, Password, Client-Id y Client-Secret
 
 Para desinstalar conservando los datos: `abctl local uninstall`.
 
+**Recurso adicional:** [Instalar Airbyte en WSL](https://medium.com/@j92riquelme/instalar-airbyte-en-wsl-3f2f496188dc), post en Medium.
+
 ## 2. Fuente: MySQL
 
 Antes, ten el MySQL cargado y el usuario `airbyte_readonly` ([`mysql/README.md`](../mysql/README.md)). En **Sources → MySQL**:
