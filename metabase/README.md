@@ -39,7 +39,7 @@ La tarjeta de ventas diarias muestra solo los últimos 30 días del dataset (has
 
 ## Instalar Node.js
 
-Hace falta para `mb` (la CLI de Metabase) y para `npx skills` (las [skills](../README.md#skills-para-asistentes-de-código)). En [nodejs.org/es/download](https://nodejs.org/es/download) la versión recomendada es la LTS (al escribir esto, v26.14.0). Aquí se instala con [nvm](https://github.com/nvm-sh/nvm), que permite cambiar de versión sin permisos de administrador:
+Hace falta para `mb` (la CLI de Metabase) y para `npx skills` (las [skills](../skills/README.md)). En [nodejs.org/es/download](https://nodejs.org/es/download) la versión recomendada es la LTS (al escribir esto, v26.14.0). Aquí se instala con [nvm](https://github.com/nvm-sh/nvm), que permite cambiar de versión sin permisos de administrador:
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
