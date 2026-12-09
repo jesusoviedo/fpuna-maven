@@ -15,6 +15,8 @@ Desde la raíz del repo: `uv sync`, `dbt` 2 instalado y `.env` completo (ver [RE
 
 ## Variables de entorno
 
+Cómo instalar Airbyte, crear la conexión y obtener sus credenciales: [`airbyte/README.md`](../airbyte/README.md).
+
 | Variable | Para qué |
 |----------|----------|
 | `AIRBYTE_CONNECTION_ID` | UUID de la URL de la conexión en Airbyte (`.../connections/<id>/...`) |

@@ -106,20 +106,6 @@ docker exec -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql-maven mysql -uroot -e "
   GRANT SELECT ON mavenfuzzyfactory.* TO 'airbyte_readonly'@'%';"
 ```
 
-## 5. Conectar Airbyte
+## 5. Siguiente paso: Airbyte
 
-En la interfaz de Airbyte (**Sources → MySQL**):
-
-| Campo | Valor |
-|-------|-------|
-| Host | `172.17.0.1` (puerta de enlace de Docker; compruébala con `docker network inspect bridge`) |
-| Puerto | `3306` |
-| Base de datos | `mavenfuzzyfactory` |
-| Usuario / contraseña | `airbyte_readonly` y la clave que elegiste |
-| SSL | `required` |
-
-Airbyte (`abctl`) corre dentro de un clúster de Docker, por eso `localhost` no sirve: apuntaría al propio clúster. Una fuente temporal (por ejemplo, un túnel de ngrok) deja de funcionar cuando el túnel se cierra. Guardada la fuente, la prueba de conexión debe dar éxito. El destino es MotherDuck (`db_fuzzy_factory`) y la conexión es incremental con deduplicación (`append_dedup`).
-
-**Si cambias la fuente de una conexión que ya existía**, revisa la pestaña **Schema** de la conexión: actualiza el esquema de la fuente y vuelve a seleccionar las 6 tablas. Si no queda ninguna seleccionada, el sync termina en `succeeded` pero no copia nada (0 filas, sin estadísticas por stream). Al guardar el cambio, Airbyte puede limpiar primero las tablas de destino (job `reset_connection`): no corras `dbt build` hasta que termine el sync siguiente.
-
-Las credenciales para el flujo de Prefect están en [`prefect/README.md`](../prefect/README.md).
+La fuente, el destino y la conexión se configuran como indica [`airbyte/README.md`](../airbyte/README.md).
