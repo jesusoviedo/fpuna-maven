@@ -202,7 +202,7 @@ La skill es solo un punto de entrada: las instrucciones completas las trae la pr
 
 Probado:
 - `dbt debug`, `dbt build` y `dbt parse` con dbt 2.0.13, en local y contra MotherDuck.
-- El pipeline completo desde Prefect, de punta a punta: sync de Airbyte contra el MySQL local (job terminado en `succeeded`), `dbt build` con sus tests y `dbt docs generate`; el flujo terminó en `Completed`. Ese sync trajo 0 filas nuevas porque el MySQL no tenía cambios desde el anterior.
+- El pipeline de punta a punta desde Prefect con datos del MySQL local: carga inicial de 1.735.068 filas (mismos conteos por tabla que antes) y después una sesión de prueba que llegó como `records_synced: 1` hasta `fct_channel_performance`. La fila se borró al terminar.
 - El flujo de Prefect con dbt en fallo (un modelo roto hace fallar la corrida).
 - La autenticación de Airbyte con Client-Id y Client-Secret.
 - Dos corridas simultáneas: con `global_limit=1` ya no chocan en MotherDuck (`dbt1308`).
@@ -210,9 +210,10 @@ Probado:
 - `dbt docs serve`: levanta y la página principal responde.
 - El dashboard de Metabase (ID 2): sus 21 tarjetas corren contra MotherDuck sin error y tres cifras coinciden con la consulta directa (32.313 órdenes, USD 1.938.509,75 de ingresos brutos, 472.871 sesiones).
 - Los filtros `fecha` y `canal`: las tarjetas cambian al filtrar y las cifras coinciden con consultas directas a MotherDuck (por ejemplo, `canal=gsearch` en 2014: 10.788 órdenes y USD 690.355,05). La tarjeta de ventas diarias devuelve 0 filas si eliges un año anterior, porque solo muestra los últimos 30 días del dataset.
+- Un clon limpio de la rama: `uv sync`, `dbt deps`, `dbt debug`, `dbt parse` y el enlace de la skill.
+- Desde ese clon, Prefect: servidor, `serve`, `deployment run` y el modo solo dbt, todos en `Completed`. Al levantar `serve` también corrió la ejecución programada de las 6:00 que estaba atrasada.
+- Pasos con Docker desde cero (contenedores temporales): MySQL con descarga de Kaggle, carga de los CSV y usuario de solo lectura; y Metabase, que conserva sus datos en el volumen al recrear el contenedor.
 - La skill: Claude Code la detecta con el enlace simbólico y no sin él.
 
 No probado:
-- Los filtros `fecha` y `canal` con clics en la interfaz de Metabase (se probaron con las consultas de cada tarjeta). Tampoco se probó `canal` en las tarjetas 47, 49, 50 y 51, ni `fecha` en la 49, 50 y 51.
-- Un sync que traiga filas nuevas de verdad (hasta ahora el incremental solo se vio con 0 filas).
-- Un clon limpio de la rama siguiendo el README desde cero.
+- Que la corrida programada arranque puntualmente a las 6:00 con `serve` ya levantado.

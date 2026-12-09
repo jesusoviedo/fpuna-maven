@@ -120,4 +120,6 @@ En la interfaz de Airbyte (**Sources → MySQL**):
 
 Airbyte (`abctl`) corre dentro de un clúster de Docker, por eso `localhost` no sirve: apuntaría al propio clúster. Una fuente temporal (por ejemplo, un túnel de ngrok) deja de funcionar cuando el túnel se cierra. Guardada la fuente, la prueba de conexión debe dar éxito. El destino es MotherDuck (`db_fuzzy_factory`) y la conexión es incremental con deduplicación (`append_dedup`).
 
+**Si cambias la fuente de una conexión que ya existía**, revisa la pestaña **Schema** de la conexión: actualiza el esquema de la fuente y vuelve a seleccionar las 6 tablas. Si no queda ninguna seleccionada, el sync termina en `succeeded` pero no copia nada (0 filas, sin estadísticas por stream). Al guardar el cambio, Airbyte puede limpiar primero las tablas de destino (job `reset_connection`): no corras `dbt build` hasta que termine el sync siguiente.
+
 Las credenciales para el flujo de Prefect están en [`prefect/README.md`](../prefect/README.md).
