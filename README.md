@@ -47,19 +47,21 @@ flowchart LR
 | Etapa | Herramienta | Qué hace | Dónde está |
 |-------|-------------|----------|------------|
 | Origen | MySQL | Sesiones web, pageviews, productos, órdenes, ítems y reembolsos | [`mysql/`](mysql/README.md) |
-| Carga | Airbyte | Copia las tablas tal cual a MotherDuck (esquema `main`) | [`mysql/`](mysql/README.md#5-conectar-airbyte) y `AIRBYTE_*` en `.env` |
+| Carga | Airbyte | Copia las tablas tal cual a MotherDuck (esquema `main`) | [`airbyte/`](airbyte/README.md) |
 | Transformación | dbt 2 | Limpia (`main_staging`) y modela (`main_marts`) | [`dbt/`](dbt/README.md) |
 | Almacén | MotherDuck | DuckDB en la nube; base `db_fuzzy_factory` | `MOTHERDUCK_TOKEN` en `.env` |
 | Orquestación | Prefect | Corre Airbyte y después dbt, cada día a las 6:00 | [`prefect/`](prefect/README.md) |
-| Consumo | Metabase | Dashboards sobre `main_marts` | http://localhost:3000 |
+| Consumo | Metabase | Dashboards sobre `main_marts` | [`metabase/`](metabase/README.md) |
 
 ### Estructura del repositorio
 
 ```
 .
+├── airbyte/                  # instalación y conexión  → airbyte/README.md
 ├── dbt/                      # proyecto dbt 2          → dbt/README.md
 ├── prefect/                  # flujo Airbyte → dbt     → prefect/README.md
 ├── mysql/                    # MySQL de origen y carga → mysql/README.md
+├── metabase/                 # dashboards y CLI mb     → metabase/README.md
 ├── .agents/skills/           # skill metabase-cli (la leen Codex, Copilot, etc.)
 ├── .claude/skills/           # enlace a la skill para Claude Code
 ├── pyproject.toml, uv.lock   # dependencias de Python (uv)
@@ -72,7 +74,9 @@ Cada carpeta principal tiene su propio README con el detalle:
 |---------|----------------|
 | [`dbt/`](dbt/README.md) | Instalación de dbt 2, conexión, comandos, migración, modelos y métricas |
 | [`prefect/`](prefect/README.md) | Variables de Airbyte, cómo ejecutar el flujo y cómo funciona |
-| [`mysql/`](mysql/README.md) | MySQL con Docker, datos de Kaggle, carga y conexión de Airbyte |
+| [`mysql/`](mysql/README.md) | MySQL con Docker, datos de Kaggle, carga y usuario de solo lectura |
+| [`airbyte/`](airbyte/README.md) | Instalación, fuente, destino, conexión y problemas conocidos |
+| [`metabase/`](metabase/README.md) | Metabase con Docker, el dashboard, Node.js y la CLI `mb` |
 
 ## Qué cambió respecto al repo original
 
@@ -115,67 +119,10 @@ Orden recomendado (los pasos con carpeta propia remiten a su README):
 
    `.env.example` documenta cada variable (MotherDuck, Airbyte, MySQL, Kaggle). Está ignorado por git; no subas credenciales.
 
-4. **MySQL de origen y datos:** [`mysql/README.md`](mysql/README.md).
+4. **MySQL de origen y datos:** [`mysql/README.md`](mysql/README.md). Luego **Airbyte:** [`airbyte/README.md`](airbyte/README.md).
 5. **dbt** (conexión, `dbt deps`, `dbt build`): [`dbt/README.md`](dbt/README.md).
 6. **Pipeline con Prefect** (incluye las credenciales de Airbyte): [`prefect/README.md`](prefect/README.md).
-7. **Node.js**, solo para la CLI de Metabase y las skills (abajo).
-
-### Instalar Node.js
-
-Hace falta para `mb` (la CLI de Metabase) y para `npx skills`. En [nodejs.org/es/download](https://nodejs.org/es/download) la versión recomendada es la LTS (al escribir esto, v26.14.0). Aquí se instala con [nvm](https://github.com/nvm-sh/nvm), que permite cambiar de versión sin permisos de administrador:
-
-```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
-source ~/.bashrc          # o abre una terminal nueva
-nvm install --lts
-node -v
-npm -v
-which npm                 # debe estar en ~/.nvm/, no en /mnt/c/ (WSL)
-```
-
-Si `node -v` falla con `libatomic.so.1: cannot open shared object file` (Ubuntu o WSL), falta una librería del sistema, no Node:
-
-```bash
-sudo apt update && sudo apt install -y libatomic1
-```
-
-En WSL, el `npm` de Windows puede aparecer antes en el `PATH`. Si `which npm` muestra `/mnt/c/...`, instala Node con nvm como arriba para que `npm` y `node` sean los de Linux.
-
-## Metabase
-
-Metabase corre en Docker con la imagen [`ghcr.io/motherduckdb/metabase-duckdb`](https://github.com/motherduckdb/metabase_duckdb_driver), que trae el driver de DuckDB y MotherDuck.
-
-```bash
-docker run -d --name metabase_duckdb -p 3000:3000 \
-  -v metabase-data:/home/metabase/data \
-  -e MB_DB_FILE=/home/metabase/data/metabase.db \
-  ghcr.io/motherduckdb/metabase-duckdb:latest
-```
-
-La interfaz queda en http://localhost:3000 (el primer arranque tarda un par de minutos). La primera vez te pide crear el usuario administrador. Si reinicias la máquina: `docker start metabase_duckdb`.
-
-> **Datos de Metabase.** Metabase guarda usuarios, tarjetas y dashboards en un archivo (`MB_DB_FILE`). Con el volumen y la variable de arriba ese archivo queda en `metabase-data` y sobrevive aunque borres el contenedor. El volumen se monta en `/home/metabase/data` y no en una carpeta nueva porque la imagen corre con el usuario `metabase` y un volumen montado en una ruta inexistente pertenece a `root`: Metabase no puede escribir ahí y se apaga con `AccessDeniedException`. Sin `MB_DB_FILE`, los datos quedan dentro del contenedor y se pierden si lo borras. El dashboard **no está versionado en este repo**: vive solo en esos datos.
->
-> Para sacar una copia de un contenedor que ya existe, con Metabase detenido: `docker cp metabase_duckdb:/home/metabase/metabase.db.mv.db ./respaldo-metabase.mv.db`
-
-Para conectar los datos: **Admin → Bases de datos → Agregar base de datos → DuckDB**, con:
-
-- **Database file:** `md:db_fuzzy_factory`
-- **MotherDuck token:** el mismo `MOTHERDUCK_TOKEN` (se escribe solo en la interfaz de Metabase, nunca en archivos del repo).
-
-Los dashboards usan las tablas del esquema `main_marts`: `obt_orders_enriched`, `fct_channel_performance` y `fct_daily_sales`.
-
-### CLI de Metabase (`mb`)
-
-Requiere Node.js (paso 6) y Metabase 58 o posterior.
-
-```bash
-npm install -g @metabase/cli
-mb auth login --url http://localhost:3000
-mb auth status
-```
-
-`mb auth login` abre el navegador para iniciar sesión. Si no se abre (por ejemplo en WSL), o si el login termina pero `mb dashboard list` sigue diciendo "Not authenticated" (pasó tras reiniciar WSL), usa "With an API key": créala en **Admin → Configuración → Autenticación → API keys**, con el grupo Administradores. Un login hecho en otra terminal o entorno no se comparte: el perfil se guarda en `~/.config/metabase-cli/profiles.json`. Con `mb` se pueden crear y actualizar colecciones, tarjetas y dashboards desde la terminal (`mb --help`).
+7. **Metabase**, Node.js y la CLI `mb`: [`metabase/README.md`](metabase/README.md).
 
 ## Skills para asistentes de código
 
