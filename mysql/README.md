@@ -8,7 +8,9 @@ La fuente de Airbyte es un MySQL con los datos de la tienda. Aquí se levanta un
 | [`load_csv.py`](load_csv.py) | Cargador de los CSV (usa `LOAD DATA` dentro del contenedor) |
 | `data/` | CSV y notebook descargados (ignorada por git) |
 
-Variables (plantilla en [`.env.example`](../.env.example)): `MYSQL_ROOT_PASSWORD`, `MYSQL_AIRBYTE_PASSWORD` y, opcionales, `MYSQL_CONTAINER`, `MYSQL_DATABASE`, `KAGGLE_API_TOKEN`.
+Variables (plantilla en [`.env.example`](../.env.example)): `MYSQL_ROOT_PASSWORD` (la lee `load_csv.py`) y, opcionales, `MYSQL_CONTAINER`, `MYSQL_DATABASE` y `KAGGLE_API_TOKEN`. `MYSQL_AIRBYTE_PASSWORD` es solo un recordatorio de la clave de `airbyte_readonly`: ningún script la lee, la escribes tú en Airbyte.
+
+Requisitos: Docker y uv (ver [README principal](../README.md#requisitos-previos)).
 
 ## 1. Levantar MySQL
 

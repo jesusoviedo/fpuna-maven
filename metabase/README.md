@@ -1,6 +1,8 @@
 # Metabase
 
-Dashboards sobre las tablas de `main_marts`. Se configura en Docker y en su interfaz, así que esta carpeta solo tiene documentación.
+Dashboards sobre las tablas de `main_marts` (las que crea dbt: ver [`dbt/README.md`](../dbt/README.md)). Se configura en Docker y en su interfaz, así que esta carpeta solo tiene documentación.
+
+Orden: [Docker](#instalar-y-arrancar) → [dashboard](#el-dashboard) → [Node.js](#instalar-nodejs) → [CLI `mb`](#cli-de-metabase-mb) (opcional, para manejar Metabase desde la terminal).
 
 ## Instalar y arrancar
 
@@ -60,7 +62,7 @@ En WSL, el `npm` de Windows puede aparecer antes en el `PATH`. Si `which npm` mu
 
 ## CLI de Metabase (`mb`)
 
-Requiere Node.js (sección siguiente) y Metabase 58 o posterior.
+Requiere Node.js (sección anterior) y Metabase 58 o posterior.
 
 ```bash
 npm install -g @metabase/cli
