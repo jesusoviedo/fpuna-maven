@@ -1,6 +1,6 @@
 # Proyecto dbt 2
 
-Transforma los datos crudos que Airbyte deja en MotherDuck (base `db_fuzzy_factory`, esquema `main`) en vistas de staging y tablas para el negocio.
+Transforma los datos crudos que Airbyte deja en MotherDuck (base `db_fuzzy_factory`, esquema `main`) en vistas de staging y tablas para el negocio. Requiere que la carga de Airbyte ya haya corrido ([`airbyte/README.md`](../airbyte/README.md)). Prefect lo ejecuta cada día ([`prefect/README.md`](../prefect/README.md)); aquí se usa a mano.
 
 ```
 dbt/
@@ -8,7 +8,7 @@ dbt/
 ├── models/marts/     # tablas fct_* y obt_* (esquema main_marts)
 ├── tests/            # tests singulares
 ├── profiles.yml      # conexión a MotherDuck
-└── packages.yml
+└── packages.yml      # paquete dbt_expectations (se instala con dbt deps)
 ```
 
 ## Instalación
@@ -23,13 +23,13 @@ dbt --version
 
 ## Conexión
 
-`profiles.yml` lee el token con `env_var('MOTHERDUCK_TOKEN')`. Carga `.env` en tu terminal y ejecuta dbt desde esta carpeta para que use ese archivo:
+`profiles.yml` vive en esta carpeta (dbt lo busca en el directorio actual) y lee el token con `env_var('MOTHERDUCK_TOKEN')`. Carga `.env` en tu terminal y ejecuta dbt desde aquí:
 
 ```bash
 set -a && source ../.env && set +a
 cd dbt
-dbt debug
-dbt deps
+dbt debug     # comprueba la conexión a MotherDuck
+dbt deps      # instala los paquetes de packages.yml
 ```
 
 (El flujo de Prefect carga `.env` solo.)
@@ -56,15 +56,17 @@ dbt docs generate && dbt docs serve
 
 ## Modelos
 
+Los conteos son los de la carga completa y coinciden con los CSV de [`mysql/README.md`](../mysql/README.md#2-descargar-los-datos-de-kaggle): los modelos de staging no filtran filas.
+
 ### Staging (views)
 
 | Modelo | Descripción |
 |--------|-------------|
-| `stg_sessions` | Sesiones web limpias (~450K registros) |
-| `stg_pageviews` | Pageviews (~1.1M registros) |
+| `stg_sessions` | Sesiones web limpias (~473K registros) |
+| `stg_pageviews` | Pageviews (~1,2M registros) |
 | `stg_orders` | Órdenes con margen calculado (~32K registros) |
-| `stg_order_items` | Items con nombre de producto (~54K registros) |
-| `stg_refunds` | Reembolsos (~800 registros) |
+| `stg_order_items` | Items con nombre de producto (~40K registros) |
+| `stg_refunds` | Reembolsos (~1,7K registros) |
 
 ### Marts (tables)
 

@@ -1,6 +1,8 @@
 # Maven Fuzzy Factory ELT Pipeline
 
-Pipeline de datos para el ecommerce Maven Fuzzy Factory.
+Pipeline ELT de datos para el ecommerce Maven Fuzzy Factory: sesiones web, pageviews, órdenes, ítems y reembolsos de una tienda online. Los datos salen de MySQL, los copia Airbyte a MotherDuck, los transforma dbt 2, los muestra Metabase y Prefect orquesta todo cada día.
+
+Este README da la vista general y el orden de instalación. Cada carpeta tiene su propio README con el detalle técnico.
 
 ## Arquitectura
 
@@ -53,7 +55,9 @@ flowchart LR
 | Orquestación | Prefect | Corre Airbyte y después dbt, cada día a las 6:00 | [`prefect/`](prefect/README.md) |
 | Consumo | Metabase | Dashboards sobre `main_marts` | [`metabase/`](metabase/README.md) |
 
-### Estructura del repositorio
+## Estructura del repositorio
+
+Cada carpeta con servicio o código tiene su README:
 
 ```
 .
@@ -62,23 +66,54 @@ flowchart LR
 ├── prefect/                  # flujo Airbyte → dbt     → prefect/README.md
 ├── mysql/                    # MySQL de origen y carga → mysql/README.md
 ├── metabase/                 # dashboards y CLI mb     → metabase/README.md
-├── skills/                   # sobre las skills       → skills/README.md
+├── skills/                   # sobre las skills        → skills/README.md
 ├── .agents/skills/           # skill metabase-cli (la leen Codex, Copilot, etc.)
 ├── .claude/skills/           # enlace a la skill para Claude Code
-├── pyproject.toml, uv.lock   # dependencias de Python (uv)
+├── pyproject.toml, uv.lock   # dependencias de Python (uv); versión en .python-version
 └── .env.example              # variables de entorno (copiar a .env)
 ```
 
-Cada carpeta principal tiene su propio README con el detalle:
+## Requisitos previos
 
-| Carpeta | Qué encuentras |
-|---------|----------------|
-| [`dbt/`](dbt/README.md) | Instalación de dbt 2, conexión, comandos, migración, modelos y métricas |
-| [`prefect/`](prefect/README.md) | Variables de Airbyte, cómo ejecutar el flujo y cómo funciona |
-| [`mysql/`](mysql/README.md) | MySQL con Docker, datos de Kaggle, carga y usuario de solo lectura |
-| [`airbyte/`](airbyte/README.md) | Instalación, fuente, destino, conexión y problemas conocidos |
-| [`metabase/`](metabase/README.md) | Metabase con Docker, el dashboard, Node.js y la CLI `mb` |
-| [`skills/`](skills/README.md) | Qué son las skills, cómo instalar `metabase-cli` y usarla en Claude Code |
+| Necesitas | Para qué |
+|-----------|----------|
+| Linux, macOS o WSL | Todos los comandos del repo son de bash |
+| [Docker](https://docs.docker.com/get-docker/) | MySQL, Metabase y Airbyte (este último vía `abctl`, con 8 GB de memoria y 4 CPU) |
+| Cuenta de [MotherDuck](https://motherduck.com) y su token de acceso | Es el almacén de datos; el token va en `MOTHERDUCK_TOKEN` |
+| [uv](https://docs.astral.sh/uv/) | Python y dependencias (la versión de Python la fija `.python-version`) |
+| Token de Kaggle | Solo para descargar los CSV de origen |
+| Node.js | Solo para la CLI `mb` de Metabase y las skills |
+
+## Puesta en marcha
+
+Sigue el orden: cada paso usa lo que dejó el anterior (por ejemplo, el flujo de Prefect necesita la conexión de Airbyte, que necesita el MySQL cargado).
+
+1. **Instalar uv y dependencias de Python.** Desde la raíz del repo:
+
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   uv sync
+   ```
+
+   `uv sync` lee `pyproject.toml` y `uv.lock`, usa la versión de `.python-version` y crea `.venv/`. No hace falta activarlo: se usa `uv run`. Para agregar una dependencia: `uv add paquete`.
+
+2. **Instalar dbt 2.** Es un binario aparte, no un paquete de Python: ver [`dbt/README.md`](dbt/README.md#instalación).
+
+3. **Variables de entorno.**
+
+   ```bash
+   cp .env.example .env
+   # Editar .env con tus credenciales
+   ```
+
+   `.env.example` documenta cada variable (MotherDuck, Airbyte, MySQL, Kaggle). `.env` está ignorado por git; no subas credenciales. Al principio solo necesitas `MOTHERDUCK_TOKEN` y las contraseñas de MySQL; las de Airbyte las obtienes en el paso 5.
+
+4. **MySQL de origen y datos** (Docker, descarga de Kaggle, carga): [`mysql/README.md`](mysql/README.md).
+5. **Airbyte** (instalación, fuente, destino, conexión): [`airbyte/README.md`](airbyte/README.md). Al terminar tendrás las tablas crudas en MotherDuck, esquema `main`.
+6. **dbt** (conexión, `dbt deps`, `dbt build`): [`dbt/README.md`](dbt/README.md). Crea `main_staging` y `main_marts`.
+7. **Pipeline con Prefect**, que repite los pasos 5 y 6 cada día: [`prefect/README.md`](prefect/README.md).
+8. **Metabase**, Node.js y la CLI `mb`: [`metabase/README.md`](metabase/README.md).
+9. **Skills** para asistentes de código (opcional): [`skills/README.md`](skills/README.md).
 
 ## Qué cambió respecto al repo original
 
@@ -92,42 +127,7 @@ Este repo es un fork de [rparrapy/fpuna-maven](https://github.com/rparrapy/fpuna
 
 El detalle de la migración está en [`dbt/README.md`](dbt/README.md#migración-a-dbt-2). Metabase, Node.js y las skills son agregados de este fork y no forman parte de la migración.
 
-## Setup
-
-Orden recomendado (los pasos con carpeta propia remiten a su README):
-
-1. **uv y dbt 2.**
-
-   ```bash
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   ```
-
-   dbt 2 es un binario aparte: ver [`dbt/README.md`](dbt/README.md#instalación).
-
-2. **Dependencias de Python.** Desde la raíz del repo:
-
-   ```bash
-   uv sync
-   ```
-
-   uv lee `pyproject.toml` y `uv.lock`, usa la versión de `.python-version` y crea `.venv/`. No hace falta activarlo: se usa `uv run`. Para agregar una dependencia: `uv add paquete`.
-
-3. **Variables de entorno.**
-
-   ```bash
-   cp .env.example .env
-   # Editar .env con tus credenciales
-   ```
-
-   `.env.example` documenta cada variable (MotherDuck, Airbyte, MySQL, Kaggle). Está ignorado por git; no subas credenciales.
-
-4. **MySQL de origen y datos:** [`mysql/README.md`](mysql/README.md). Luego **Airbyte:** [`airbyte/README.md`](airbyte/README.md).
-5. **dbt** (conexión, `dbt deps`, `dbt build`): [`dbt/README.md`](dbt/README.md).
-6. **Pipeline con Prefect** (incluye las credenciales de Airbyte): [`prefect/README.md`](prefect/README.md).
-7. **Metabase**, Node.js y la CLI `mb`: [`metabase/README.md`](metabase/README.md).
-8. **Skills** para asistentes de código (opcional): [`skills/README.md`](skills/README.md).
-
-## Qué se probó y qué no
+## Verificación: qué se probó y qué no
 
 Probado:
 - `dbt debug`, `dbt build` y `dbt parse` con dbt 2.0.13, en local y contra MotherDuck.
